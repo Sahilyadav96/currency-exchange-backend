@@ -30,46 +30,58 @@ def crypto_live():
 # ---------- CRYPTO HISTORY ----------
 @app.route("/api/crypto/history/<coin>/<days>")
 def crypto_history(coin, days):
-    url = (
-        f"https://api.coingecko.com/api/v3/coins/{coin}/market_chart"
-        f"?vs_currency=usd&days={days}"
-    )
-    return jsonify(requests.get(url).json())
+    try:
+        url = (
+            f"https://api.coingecko.com/api/v3/coins/{coin}/market_chart"
+            f"?vs_currency=usd&days={days}"
+        )
+
+        res = requests.get(url, timeout=10)
+
+        if res.status_code != 200:
+            return jsonify({"prices": []})
+
+        data = res.json()
+
+        if "prices" not in data:
+            return jsonify({"prices": []})
+
+        return jsonify(data)
+
+    except Exception as e:
+        print("History error:", e)
+        return jsonify({"prices": []})
 
 # ---------- STABLE CURRENCY CONVERSION ----------
 @app.route("/api/convert/<base>/<target>/<amount>")
 def convert(base, target, amount):
-    base = base.upper()
-    target = target.upper()
-    amount = float(amount)
+    try:
+        url = f"https://api.exchangerate-api.com/v4/latest/{base}"
+        res = requests.get(url, timeout=10)
 
-    # CoinGecko provides reliable forex via USD base
-    url = "https://api.coingecko.com/api/v3/simple/price"
-    params = {
-        "ids": "usd",
-        "vs_currencies": "usd,inr,eur"
-    }
+        if res.status_code != 200:
+            return jsonify({"error": "Conversion unavailable"}), 503
 
-    data = requests.get(url, params=params).json()
-    usd_rates = data["usd"]
+        data = res.json()
 
-    rates = {
-        "USD": 1,
-        "INR": usd_rates["inr"],
-        "EUR": usd_rates["eur"]
-    }
+        if "rates" not in data or target not in data["rates"]:
+            return jsonify({"error": "Rate unavailable"}), 503
 
-    if base not in rates or target not in rates:
-        return jsonify({"error": "Unsupported currency"}), 400
+        rate = data["rates"][target]
+        amount = float(amount)
 
-    converted = amount * (rates[target] / rates[base])
+        return jsonify({
+            "base": base,
+            "target": target,
+            "amount": amount,
+            "converted": amount * rate,
+            "rate": rate
+        })
 
-    return jsonify({
-        "base": base,
-        "target": target,
-        "amount": amount,
-        "converted": round(converted, 2)
-    })
+    except Exception as e:
+        print("Convert error:", e)
+        return jsonify({"error": "Conversion failed"}), 500
+
 # ---------- COIN LIST FOR DASHBOARD ----------
 @app.route("/api/coins")
 def coin_list():
