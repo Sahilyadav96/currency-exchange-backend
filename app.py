@@ -25,7 +25,9 @@ def crypto_live():
         "&include_24hr_high=true"
         "&include_24hr_low=true"
     )
-    return jsonify(requests.get(url).json())
+
+    res = requests.get(url, timeout=10)
+    return jsonify(res.json() if res.status_code == 200 else {})
 
 # ---------- CRYPTO HISTORY ----------
 @app.route("/api/crypto/history/<coin>/<days>")
@@ -85,15 +87,26 @@ def convert(base, target, amount):
 # ---------- COIN LIST FOR DASHBOARD ----------
 @app.route("/api/coins")
 def coin_list():
-    url = (
-        "https://api.coingecko.com/api/v3/coins/markets"
-        "?vs_currency=usd"
-        "&order=market_cap_desc"
-        "&per_page=50"
-        "&page=1"
-        "&sparkline=false"
-    )
-    return jsonify(requests.get(url).json())
+    try:
+        url = (
+            "https://api.coingecko.com/api/v3/coins/markets"
+            "?vs_currency=usd"
+            "&order=market_cap_desc"
+            "&per_page=50"
+            "&page=1"
+            "&sparkline=false"
+        )
+
+        res = requests.get(url, timeout=10)
+
+        if res.status_code != 200:
+            return jsonify([])
+
+        return jsonify(res.json())
+
+    except Exception as e:
+        print("Coins error:", e)
+        return jsonify([])
 
 
 # ---------- START SERVER ----------
